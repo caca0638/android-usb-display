@@ -1,0 +1,11 @@
+# Downloaded binaries & standalone ADB (auto-fetched by 1-Install-and-Optimize.bat)
+downloads/*.exe
+downloads/*.apk
+downloads/*.zip
+downloads/*.msi
+downloads/platform-tools/
+
+# Logs & temporary files
+*.log
+*.bak*
+*.tmp
