@@ -11,10 +11,10 @@ Wi-Fi tabanlı ve 60 Hz'e sıkışan kararsız ekran yansıtma uygulamalarının
 * **Sadece Kablolu & %100 Offline:** Wi-Fi veya internet bağımlılığı yoktur; telefonun mobil verisini tüketmez (`InterfaceMetric = 9999` ile bilgisayar interneti her zaman Wi-Fi/Ethernet üzerinde kalır).
 * **Gerçek 120 Hz & 1:1 Piksel Keskinliği:** Sanal monitör cihazın doğal çözünürlüğünü ve yenileme hızını (60/90/120/144 Hz) birebir (`scale-factor: 100`) eşler; sıkıştırma bulanıklığı oluşturmaz.
 * **Geniş Android Uyumluluğu (Android 5.0 – 17+):** Samsung, Xiaomi, Pixel, OnePlus, Lenovo ve eski/yeni tüm tabletlerle uyumludur. Modern cihazlarda donanımsal **10-bit HEVC**, eski cihazlarda otomatik **H.264** kullanır.
-* **Otomatik Kopma Önleme & Kendi Kendini Onarma:**
-  * Windows **USB Seçmeli Askıya Alma (USB Selective Suspend)** ve USB hub güç tasarrufunu kapatarak `0 bps` / `169.254` kopmalarını önler.
+* **Otomatik Sabit USB IP & Sıfır Kopma:**
+  * Windows USB adaptörünü otomatik olarak telefonun alt ağında **kalıcı sabit IP'ye (`<alt-ağ>.200/24`, Ağ Geçidi YOK)** kilitler. Böylece kabloyu her takışta IP değişmez, `169.254` (APIPA) takılması olmaz, Artemis her zaman anında **Çevrimiçi** görünür ve Windows interneti asla mobil veriye geçemez.
+  * Windows **USB Seçmeli Askıya Alma (USB Selective Suspend)** ve USB hub güç tasarrufunu kapatarak `0 bps` kopmalarını önler.
   * `FEC %20` hata düzeltme, `10s` zaman aşımı ve `ApolloService` 2 saniyelik otomatik kurtarma tanımlar.
-  * IP değiştiğinde veya `169.254` (APIPA) takılması olduğunda tek tıkla USB Tethering'i tazeleyip yeni IP'yi Artemis'e otomatik aktarır.
 * **AMOLED & Pil Koruması:** İkinci ekranda sabit Windows görev çubuğunu gizler, 10 dk siyah ekran koruyucu aktif eder ve Samsung/Android tarafı için otomatik parlaklık/şarj sınırı rehberi sunar.
 
 ---
@@ -125,6 +125,9 @@ Küçük telefon/tablet ekranlarında jilet gibi net metin ve maksimum akıcıl�
 
 # Belirli bir GPU kodlayıcısı zorla (varsayılan: auto)
 .\scripts\install.ps1 -Encoder quicksync   # veya nvenc / amdvce
+
+# Sabit USB IP yerine DHCP'ye geri dönmek isterseniz
+.\scripts\install.ps1 -UseDhcp
 
 # Kabloyu her taktığında otomatik bağlanan izleyiciyi başlat
 .\3-Auto-Watch.bat

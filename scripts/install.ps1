@@ -8,7 +8,9 @@
        FEC 20%, 10s ping timeout, zero USB encryption overhead, auto GPU detection).
     4) Adds 'Android USB Monitor' (1:1 Virtual Display) entry to apps.json.
     5) Disables Windows USB Selective Suspend & USB hub power saving (eliminates 0 bps / 169.254 drops).
-    6) Locks all Android USB RNDIS/NCM adapters to Metric=9999 (keeps Wi-Fi internet) & Private (mDNS).
+    6) Locks Android USB RNDIS/NCM adapters to a permanent Static IP (<subnet>.200/24, NO gateway)
+       + Metric=9999 + Private (mDNS) so Artemis NEVER goes offline from random DHCP IP changes
+       and Windows can NEVER route internet through the phone (use -UseDhcp to revert).
     7) Configures ApolloService automatic 2-second crash recovery.
     8) Applies Windows AMOLED burn-in protection (hides taskbar on secondary display + 10-min blank screen).
 .PARAMETER Encoder
@@ -23,7 +25,8 @@ param(
     [ValidateSet("auto", "quicksync", "nvenc", "amdvce")]
     [string]$Encoder = "auto",
     [switch]$SkipAmoledProtection,
-    [switch]$RestoreTaskbar
+    [switch]$RestoreTaskbar,
+    [switch]$UseDhcp
 )
 
 $ErrorActionPreference = "Continue"
@@ -56,6 +59,7 @@ if (-not (Test-IsAdmin)) {
     Write-Host "[INFO] Administrator permission is required for Apollo, USB power, and network settings..." -ForegroundColor Yellow
     $argStr = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Encoder `"$Encoder`""
     if ($SkipAmoledProtection) { $argStr += " -SkipAmoledProtection" }
+    if ($UseDhcp) { $argStr += " -UseDhcp" }
     Start-Process powershell.exe -Verb RunAs -ArgumentList $argStr
     return
 }
@@ -236,21 +240,44 @@ try {
     Write-Host "[OK] USB Selective Suspend disabled (AC+DC)." -ForegroundColor Green
 }
 
-# 5. Lock all Android USB RNDIS/NCM adapters to Metric=9999 + Private (mDNS)
-Write-Host "`n[5/7] Configuring Android USB network adapters (Metric=9999 + Private)..." -ForegroundColor Yellow
+# 5. Lock all Android USB RNDIS/NCM adapters to permanent Static IP (<subnet>.200/24, NO gateway) + Metric=9999 + Private
+Write-Host "`n[5/7] Configuring Android USB network adapters (Static IP + Metric=9999 + Private)..." -ForegroundColor Yellow
 $usbAdapters = Get-NetAdapter | Where-Object {
     $_.InterfaceDescription -match "NDIS|NCM|RNDIS|USB.*Ethernet|Android|SAMSUNG|Xiaomi|HUAWEI|OnePlus|Google.*USB|Mobile.*Network" -and
     $_.InterfaceDescription -notmatch "Realtek|Intel|ExpressVPN|TAP|TUN|Hyper-V|VMware|VirtualBox|Bluetooth"
 }
 if ($usbAdapters) {
     foreach ($ad in $usbAdapters) {
+        if ($UseDhcp) {
+            Set-NetIPInterface -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv4 -Dhcp Enabled -ErrorAction SilentlyContinue
+            Write-Host "[OK] $($ad.Name) reverted to DHCP." -ForegroundColor Yellow
+        } else {
+            $curIp = Get-NetIPAddress -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+                     Where-Object { $_.IPAddress -notlike "169.254.*" -and $_.IPAddress -notlike "127.*" } |
+                     Select-Object -First 1
+            if ($curIp -and $curIp.IPAddress -match "^(\d+\.\d+\.\d+)\.(\d+)$") {
+                $prefix = $Matches[1]
+                $targetIp = "$prefix.200"
+                # Avoid colliding with phone gateway if gateway happens to be .200
+                $gw = (Get-NetRoute -InterfaceIndex $ad.InterfaceIndex -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue | Select-Object -First 1).NextHop
+                if ($gw -eq $targetIp) { $targetIp = "$prefix.201" }
+
+                if ($curIp.IPAddress -ne $targetIp -or $curIp.PrefixOrigin -eq "Dhcp") {
+                    Remove-NetIPAddress -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv4 -Confirm:$false -ErrorAction SilentlyContinue
+                    Remove-NetRoute -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv4 -DestinationPrefix "0.0.0.0/0" -Confirm:$false -ErrorAction SilentlyContinue
+                    Set-NetIPInterface -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv4 -Dhcp Disabled -ErrorAction SilentlyContinue
+                    New-NetIPAddress -InterfaceIndex $ad.InterfaceIndex -IPAddress $targetIp -PrefixLength 24 -ErrorAction SilentlyContinue | Out-Null
+                }
+                Write-Host "[OK] $($ad.Name) -> PERMANENT STATIC IP: $targetIp/24 (No Gateway = zero internet hijack, zero offline drops!)" -ForegroundColor Green
+            }
+        }
         Set-NetIPInterface -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv4 -InterfaceMetric 9999 -ErrorAction SilentlyContinue
         Set-NetIPInterface -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv6 -InterfaceMetric 9999 -ErrorAction SilentlyContinue
         Set-NetConnectionProfile -InterfaceIndex $ad.InterfaceIndex -NetworkCategory Private -ErrorAction SilentlyContinue
         Write-Host "[OK] $($ad.Name) ($($ad.InterfaceDescription)) -> Metric=9999, Private(mDNS)" -ForegroundColor Green
     }
 } else {
-    Write-Host "[INFO] No USB Tethering adapter connected right now (connect phone and re-run if Windows routes internet over USB)." -ForegroundColor Gray
+    Write-Host "[INFO] No USB Tethering adapter connected right now (connect phone with USB Tethering ON and re-run to lock Static IP)." -ForegroundColor Gray
 }
 
 # 6. Configure ApolloService crash recovery & restart
