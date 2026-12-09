@@ -168,18 +168,20 @@ if (Test-Path $configDir) {
         'install_steam_audio_drivers = disabled'
         'headless_mode = disabled'
         'double_refreshrate = disabled'
+        'dd_config_revert_on_disconnect = enabled'
+        'dd_config_revert_delay = 0'
         'qsv_preset = medium'
         'qp = 16'
         'fec_percentage = 20'
         'min_threads = 2'
-        'ping_timeout = 10000'
+        'ping_timeout = 2500'
         'lan_encryption_mode = 0'
     )
     if ($Encoder -ne "auto") {
         $confLines += "encoder = $Encoder"
     }
     [System.IO.File]::WriteAllLines($confFile, $confLines, $utf8NoBom)
-    Write-Host "[OK] sunshine.conf updated (Encoder: $Encoder, HEVC+H.264 compatible, FEC=20%, Timeout=10s)." -ForegroundColor Green
+    Write-Host "[OK] sunshine.conf updated (Encoder: $Encoder, instant disconnect revert, ping_timeout=2500ms, FEC=20%)." -ForegroundColor Green
 
     if (Test-Path $appsFile) {
         try {
@@ -187,8 +189,9 @@ if (Test-Path $configDir) {
             $existing = $appsJson.apps | Where-Object { $_.'virtual-display' -eq $true } | Select-Object -First 1
             if ($existing) {
                 $existing.'scale-factor' = 100
+                $existing | Add-Member -NotePropertyName "terminate-on-pause" -NotePropertyValue $true -Force
                 $appsJson | ConvertTo-Json -Depth 10 | ForEach-Object { [System.IO.File]::WriteAllText($appsFile, $_, $utf8NoBom) }
-                Write-Host "[OK] Verified existing Virtual Display profile '$($existing.name)' (1:1 native scale-factor=100)." -ForegroundColor Green
+                Write-Host "[OK] Updated Virtual Display profile '$($existing.name)' (1:1 native + terminate-on-pause=true)." -ForegroundColor Green
             } else {
                 $newApp = [PSCustomObject]@{
                     name                      = "Android USB Monitor"
@@ -197,6 +200,7 @@ if (Test-Path $configDir) {
                     "exclude-global-prep-cmd" = $false
                     elevated                  = $false
                     "auto-detach"             = $true
+                    "terminate-on-pause"      = $true
                     "wait-all"                = $true
                     "exit-timeout"            = 5
                     "prep-cmd"                = @()
@@ -209,7 +213,7 @@ if (Test-Path $configDir) {
                 }
                 $appsJson.apps = @($newApp) + @($appsJson.apps)
                 $appsJson | ConvertTo-Json -Depth 10 | ForEach-Object { [System.IO.File]::WriteAllText($appsFile, $_, $utf8NoBom) }
-                Write-Host "[OK] Added 'Android USB Monitor' (1:1 native Virtual Display) profile." -ForegroundColor Green
+                Write-Host "[OK] Added 'Android USB Monitor' (1:1 native + terminate-on-pause=true)." -ForegroundColor Green
             }
         } catch {
             Write-Host "[WARN] Could not parse apps.json: $($_.Exception.Message)" -ForegroundColor Yellow

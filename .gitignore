@@ -1,4 +1,7 @@
-# Downloaded binaries & standalone ADB (auto-fetched by 1-Install-and-Optimize.bat)
+# Built executable (auto-built by Start-AndroidUsbDisplay.bat / available in GitHub Releases)
+AndroidUsbDisplay.exe
+
+# Downloaded binaries & standalone ADB (auto-fetched by installer if missing)
 downloads/*.exe
 downloads/*.apk
 downloads/*.zip

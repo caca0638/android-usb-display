@@ -1,44 +1,52 @@
-# Android USB Display
+# Android USB Display v3.0
 
-Herhangi bir **Android telefon veya tableti (Android 5.0 – 17+)** Windows 10/11 bilgisayarınız için **yalnızca USB kablosu üzerinden** çalışan, **gerçek 60/90/120 Hz**, **150 Mbps**, **%100 internetsiz (offline)** ve **AMOLED ekran korumalı** profesyonel ikinci monitöre dönüştüren otomasyon aracı.
+Herhangi bir **Android telefon veya tableti (Android 5.0 – 17+)** Windows 10/11 bilgisayarınız için **yalnızca USB kablosu üzerinden** çalışan, **gerçek 60/90/120 Hz**, **150 Mbps**, **%100 çevrimdışı (offline)**, **anında kapanan (HDMI gibi)** ve **AMOLED ekran korumalı** ikinci monitöre dönüştüren native Windows uygulaması.
 
-Wi-Fi tabanlı ve 60 Hz'e sıkışan kararsız ekran yansıtma uygulamalarının yerine **Apollo (SudoMaker Virtual Display Driver)** + **Artemis** altyapısını **USB Tethering (RNDIS / NCM)** kablolu yerel tüneliyle birleştirir.
+Görüntü motoru olarak açık kaynak **Apollo (SudoMaker Virtual Display)** + **Artemis** altyapısını kullanır; üstüne sıfır siyah terminal penceresiyle çalışan, **~76 KB** boyutunda native **C# WPF Dark-Glass Masaüstü & Sistem Tepsisi (Tray)** uygulamasını ekler.
 
 ---
 
-## Özellikler
+## Öne Çıkan Özellikler (v3.0)
 
-* **Sadece Kablolu & %100 Offline:** Wi-Fi veya internet bağımlılığı yoktur; telefonun mobil verisini tüketmez (`InterfaceMetric = 9999` ile bilgisayar interneti her zaman Wi-Fi/Ethernet üzerinde kalır).
-* **Gerçek 120 Hz & 1:1 Piksel Keskinliği:** Sanal monitör cihazın doğal çözünürlüğünü ve yenileme hızını (60/90/120/144 Hz) birebir (`scale-factor: 100`) eşler; sıkıştırma bulanıklığı oluşturmaz.
-* **Geniş Android Uyumluluğu (Android 5.0 – 17+):** Samsung, Xiaomi, Pixel, OnePlus, Lenovo ve eski/yeni tüm tabletlerle uyumludur. Modern cihazlarda donanımsal **10-bit HEVC**, eski cihazlarda otomatik **H.264** kullanır.
-* **Otomatik Sabit USB IP & Sıfır Kopma:**
-  * Windows USB adaptörünü otomatik olarak telefonun alt ağında **kalıcı sabit IP'ye (`<alt-ağ>.200/24`, Ağ Geçidi YOK)** kilitler. Böylece kabloyu her takışta IP değişmez, `169.254` (APIPA) takılması olmaz, Artemis her zaman anında **Çevrimiçi** görünür ve Windows interneti asla mobil veriye geçemez.
-  * Windows **USB Seçmeli Askıya Alma (USB Selective Suspend)** ve USB hub güç tasarrufunu kapatarak `0 bps` kopmalarını önler.
-  * `FEC %20` hata düzeltme, `10s` zaman aşımı ve `ApolloService` 2 saniyelik otomatik kurtarma tanımlar.
-* **AMOLED & Pil Koruması:** İkinci ekranda sabit Windows görev çubuğunu gizler, 10 dk siyah ekran koruyucu aktif eder ve Samsung/Android tarafı için otomatik parlaklık/şarj sınırı rehberi sunar.
+* **Kendi Native Windows Uygulamamız (`AndroidUsbDisplay.exe` — ~76 KB):**
+  * Sıfır dış bağımlılık, sıfır Electron şişkinliği, sıfır siyah komut penceresi.
+  * Modern Windows 11 Dark-Glass arayüz + saat yanında canlı durumlu **Sistem Tepsisi (Tray)** ikonu.
+  * Tek-örnek (`Mutex`) koruması ve **Otomatik Tak-Çıkar (HDMI Watchdog)** modu.
+* **%100 Çevrimdışı (Offline-First):**
+  * Uygulama çalışma zamanında **sıfır internet çağrısı** yapar (CDN, telemetri, bulut veya WebView yoktur).
+  * Hem PC'de Wi-Fi kapalı hem telefonda Uçak Modu / Mobil Veri kapalıyken kablo üzerinden kesintisiz çalışır.
+* **Gerçek HDMI Kablosu Gibi Anında Kapanma:**
+  * `terminate-on-pause = true`, `dd_config_revert_on_disconnect = enabled`, `dd_config_revert_delay = 0` ve `ping_timeout = 2500 ms`.
+  * **Anında Kapat** butonuna bastığınızda veya uygulamadan çıktığınızda sanal monitör **1–2 saniyede** tamamen kaldırılır; açık pencereler otomatik laptop ekranına geri döner (hayalet ekran kalmaz).
+* **Kalıcı Sabit USB IP & Sıfır "Çevrimdışı" Sorunu:**
+  * Windows USB RNDIS/NCM adaptörünü telefonun alt ağında **sabit `<alt-ağ>.200/24` (Ağ Geçidi YOK)** olarak kilitler — IP değişmez, `169.254` (APIPA) takılması olmaz, internet asla telefonun mobil verisine kaçmaz.
+  * Telefon yeniden başlatıldığında veya farklı bir Android takıldığında alt ağ değişirse uygulama bunu canlı tespit edip tek tıkla düzeltir.
+* **Canlı Donanım & AMOLED Sağlık Paneli:**
+  * İkinci ekran çözünürlük/Hz/DPI, USB IP durumu, Android model/sürüm, canlı **pil yüzdesi & sıcaklık (°C)** ve ekran parlaklığı göstergesi.
+  * Tek tıkla **AMOLED %38 Güvenli Parlaklık** (tüm Android markalarında çalışır) ve **2. Ekran Görev Çubuğu Gizle/Göster**.
+* **Geniş Android Uyumluluğu (Android 5.0 – 17+):**
+  * Samsung, Xiaomi, Pixel, OnePlus, Lenovo ve eski tabletlerle uyumludur; yeni cihazlarda donanımsal **HEVC 10-bit**, eski cihazlarda otomatik **H.264** çalışır.
 
 ---
 
 ## Mimari
 
 ```mermaid
-flowchart LR
-    subgraph PC["Windows 10/11 PC"]
-        VDA["Apollo Sanal Monitör<br/>Doğal 1:1 Çözünürlük @ 60-120 Hz"]
-        ENC["Donanımsal Kodlayıcı<br/>NVENC / Intel QuickSync / AMD AMF"]
-        NET["USB RNDIS / NCM Adaptörü<br/>Metric: 9999 + Private (mDNS)"]
-        VDA --> ENC --> NET
+flowchart TB
+    subgraph APP["AndroidUsbDisplay.exe (Native C# WPF + Tray)"]
+        UI["Dark-Glass Kontrol Paneli<br/>Canlı Telemetri · Tek Tık Aç/Kapat · AMOLED Koruma"]
+        CORE["Native Çekirdek<br/>Win32 Display/DPI · USB Alt Ağ · Gizli ADB · HDMI Watchdog"]
+        UI <--> CORE
     end
 
-    USB["USB Veri Kablosu<br/>Yerel UDP/TCP Tüneli (Offline)"]
-
-    subgraph AND["Android 5.0 - 17+ (Telefon / Tablet)"]
-        TETH["USB İnternet Paylaşımı<br/>(Mobil Veri Harcamaz)"]
-        ART["Artemis İstemcisi<br/>Native Çözünürlük / 120 FPS / 150 Mbps"]
-        TETH --> ART
+    subgraph ENGINE["Görüntü Motoru (%100 Yerel USB)"]
+        APOLLO["Apollo (SudoVDA)<br/>1:1 Piksel · terminate-on-pause · 2.5s Timeout"]
+        ARTEMIS["Artemis (Android 5.0-17+)<br/>120 FPS · 150 Mbps · HEVC/H.264"]
+        APOLLO <== "Sabit USB IP (Ağ Geçidi YOK)" ==> ARTEMIS
     end
 
-    NET <--> USB <--> TETH
+    CORE --> APOLLO
+    CORE --> ARTEMIS
 ```
 
 ---
@@ -47,12 +55,23 @@ flowchart LR
 
 ```text
 android-usb-display/
-├── 1-Install-and-Optimize.bat   # Tek seferlik tam kurulum + USB/Apollo optimizasyonu
-├── 2-Connect-Monitor.bat        # Günlük tek tıkla kablolu bağlanma (UAC gerektirmez)
-├── 3-Auto-Watch.bat             # İsteğe bağlı tak-çalıştır arka plan izleyicisi
+├── Start-AndroidUsbDisplay.bat   # Tek tıkla derle (gerekirse) ve uygulamayı aç
+├── build.ps1                     # Yerleşik Windows C# derleyicisiyle tek .exe üretir
+├── src/
+│   ├── Program.cs                # Tek-örnek (Mutex) & Per-Monitor DPI giriş noktası
+│   ├── Core/
+│   │   ├── Models.cs             # Canlı durum ve telemetri modelleri
+│   │   ├── DisplayMonitor.cs     # Win32 ekran, Hz ve DPI okuyucu
+│   │   ├── NetworkManager.cs     # RNDIS/NCM sabit IP, VPN & alt ağ denetçisi
+│   │   ├── AdbClient.cs          # Gizli ADB istemcisi (Android 5.0-17+ uyumlu)
+│   │   └── ApolloController.cs   # Apollo servisi, ayar denetimi & AMOLED taskbar
+│   └── UI/
+│       ├── MainWindow.cs         # Modern Windows 11 Dark-Glass WPF arayüzü
+│       └── TrayManager.cs        # Sistem tepsisi ikonu ve hızlı menü
 ├── scripts/
-│   ├── install.ps1              # Birleştirilmiş kurulum, USB güç & AMOLED koruma motoru
-│   └── connect.ps1              # Evrensel Android 5.0-17+ bağlayıcı, APIPA onarıcı & watchdog
+│   ├── install.ps1               # Tek seferlik kurulum, USB güç & sabit IP onarımı
+│   └── connect.ps1               # Komut satırı (CLI) bağlantı ve izleyici yedeği
+├── LICENSE                       # MIT License
 └── README.md
 ```
 
@@ -60,81 +79,32 @@ android-usb-display/
 
 ## Hızlı Başlangıç
 
-### 1. Tek Seferlik Kurulum (PC)
-1. Android cihazınızı veri destekli bir USB kablosuyla PC'ye bağlayıp **USB İnternet Paylaşımı (USB Tethering)** anahtarını açın *(sonradan da açabilirsiniz)*.
-2. **`1-Install-and-Optimize.bat`** dosyasına çift tıklayıp Yönetici (UAC) onayı verin.
-   * Resmi **Apollo** (Windows), **Artemis** (Android 5.0+) ve sistemde yoksa resmi Google **ADB (`platform-tools`)** paketini otomatik indirir.
-   * Apollo kurulumu açıldığında **Virtual Display Driver (SudoVDA)** işaretli olarak kurun.
-   * Kurulum bitince USB güç tasarrufu, `Metric: 9999`, `Private (mDNS)`, Apollo kararlılık profili ve Windows AMOLED görev çubuğu koruması otomatik uygulanır.
-3. Açılan **Apollo Web Arayüzünde** (`https://localhost:47990`) bir kullanıcı adı ve şifre oluşturun.
-
-### 2. Android Cihaz Hazırlığı
-1. Android cihazınızda **Geliştirici Seçenekleri → USB Hata Ayıklama (ADB)** açın *(opsiyonel; açıksa `2-Connect-Monitor.bat` Artemis'i otomatik kurar ve IP'yi elle girmeden bağlar)*.
-2. Veri aktarımı destekleyen bir USB kablosuyla bilgisayara bağlayın.
-3. Cihazda **USB İnternet Paylaşımı (USB Tethering)** anahtarını açın *(Wi-Fi Hotspot açmanıza gerek yoktur; mobil veri kapalıyken de çalışır)*.
-
-### 3. Bağlan & İlk Eşleştirme
-1. **`2-Connect-Monitor.bat`** dosyasına çift tıklayın (Yönetici izni istemez).
-   * Cihazda Artemis kurulu değilse otomatik kurulur.
-   * İlk bağlantıda ekranda **4 haneli PIN** gösterilir ve `https://localhost:47990/pin` sayfası açılır — PIN'i girip onaylayın.
-2. İlk kez bağlandığınızda Windows'ta **`Win + P` → Uzat (Extend)** seçin *(Windows bu ayarı kalıcı olarak hatırlar)*.
+1. **Uygulamayı Başlatın:**
+   * [Releases](../../releases) sayfasından **`AndroidUsbDisplay.exe`** dosyasını indirin **veya** repoyu klonlayıp **`Start-AndroidUsbDisplay.bat`** dosyasına çift tıklayın (Windows yerleşik `csc.exe` ile 1 saniyede derleyip açar — ekstra SDK gerekmez).
+2. **İlk Kurulum & Stabilite Onarımı (Tek Seferlik):**
+   * Android cihazınızı veri destekli USB kablosuyla takıp **USB İnternet Paylaşımı (USB Tethering)** açın *(Wi-Fi Hotspot gerekmez)*.
+   * Uygulama içinden **"Kurulum & Stabilite Onarımı"** butonuna tıklayın (UAC yalnızca bu adımda istenir).
+   * Apollo + Artemis (`minSdk 21`) + bağımsız Google `adb.exe` otomatik hazırlanır, Sabit USB IP ve anında kapanma (`terminate-on-pause`) ayarlanır.
+   * Açılan `https://localhost:47990` sayfasında bir kullanıcı adı/şifre oluşturun.
+3. **Günlük Kullanım:**
+   * Uygulamadan veya saat yanındaki **Tepsi İkonundan** **`▶ İkinci Monitörü Başlat`** / **`■ Anında Kapat`** tıklayın!
+   * İlk bağlantıda Windows'ta **`Win + P` → Uzat (Extend)** seçin ve 2. ekran ölçeğini **`%150`–`%175`** yapın *(Windows bunu kalıcı olarak hatırlar)*.
 
 ---
 
-## Önerilen Artemis & Netlik Ayarları
+## Önerilen Artemis Ayarları (Cihaz Segmentine Göre)
 
-Küçük telefon/tablet ekranlarında jilet gibi net metin ve maksimum akıcılık için:
-
-| Ayar | Önerilen Değer | Açıklama |
-| :--- | :--- | :--- |
-| **Video Çözünürlüğü** | `Yerel tam ekran` *(Native)* | 1:1 doğal piksel eşleşmesi (bulanıklık sıfır) |
-| **Kare Hızı (FPS)** | `120 FPS` *(veya ekranınızın maksimum Hz'i)* | Panelin tam yenileme hızını kullanır |
-| **Video Bit Hızı** | `120 – 150 Mbps` | USB kablo üzerinden sıfır sıkıştırma izi |
-| **Tarifeli Ağ Bit Hızı** | `150 Mbps` *(0 bırakmayın!)* | Android USB Tethering'i tarifeli ağ sayıp hızı 4'e bölmesini engeller |
-| **Use Virtual Display** | `Açık` | Otomatik bağımsız ikinci monitör açar |
-| **Sesleri bilgisayarda oynat** | `Açık` | Bilgisayar hoparlör/kulaklığı kesilmez |
-| **Windows 2. Ekran Ölçeği** | `%150` – `%175` | *Ayarlar → Sistem → Ekran → 2. Ekran* üzerinden gerçek HiDPI netliği |
-
-#### Cihaz Segmentine Göre Hızlı Profil
-| Cihaz Türü | Çözünürlük | FPS | Bit Hızı | Codec |
+| Cihaz Türü | Çözünürlük | FPS | Bit Hızı | Tarifeli Ağ Bit Hızı |
 | :--- | :--- | :--- | :--- | :--- |
-| **Eski Android 5–8 Telefon / Tablet** | `720p` – `1080p` | `60 FPS` | `30 – 50 Mbps` | Otomatik (H.264) |
-| **Orta Segment Android 9–14 (60/90 Hz)** | `Native` / `1080p` | `60` – `90 FPS` | `80 – 100 Mbps` | HEVC (H.265) |
-| **Modern 120 Hz+ AMOLED Telefon / Tablet** | `Native` (Tam Ekran) | `120 FPS` | `120 – 150 Mbps` | HEVC 10-bit |
+| **Eski Android 5–8 Telefon / Tablet** | `720p` – `1080p` | `60 FPS` | `30 – 50 Mbps` | `50 Mbps` |
+| **Orta Segment Android 9–14 (60/90 Hz)** | `Native` / `1080p` | `60` – `90 FPS` | `80 – 100 Mbps` | `100 Mbps` |
+| **Modern 120 Hz+ AMOLED Telefon / Tablet** | `Native` (Tam Ekran) | `120 FPS` | `120 – 150 Mbps` | `150 Mbps` |
+
+> [!NOTE]
+> Artemis'te **"Video bitrate on metered networks"** değerini `0` bırakmayın (Android USB Tethering'i tarifeli ağ sayıp hızı 4'e böler). **"Use Virtual Display"** ve **"Sesleri bilgisayarda oynat"** seçeneklerini açık tutun.
 
 ---
 
-## AMOLED Ekran & Pil Koruması
+## Lisans
 
-* **Windows Tarafı (Otomatik):** `1-Install-and-Optimize.bat` ikinci ekranda sabit görev çubuğunu gizler ve 10 dk boşta kalınca siyah ekran koruyucu ayarlar. Geri almak için:
-  ```powershell
-  .\scripts\install.ps1 -RestoreTaskbar
-  ```
-* **Android / Samsung Tarafı (Önerilen Rutin):**
-  * *Ayarlar → Modlar ve Rutinler → `+`*
-  * **Eğer:** Uygulama açıldı → `Artemis`
-  * **O zaman:** **Pil Koruması → Maksimum (%80–%85)** + **Parlaklık → %35–%40** (Otomatik parlaklık kapalı).
-
----
-
-## İleri Düzey Komutlar
-
-```powershell
-# Sadece bağlantı, IP ve servis durumunu gör
-.\scripts\connect.ps1 -StatusOnly
-
-# Belirli bir GPU kodlayıcısı zorla (varsayılan: auto)
-.\scripts\install.ps1 -Encoder quicksync   # veya nvenc / amdvce
-
-# Sabit USB IP yerine DHCP'ye geri dönmek isterseniz
-.\scripts\install.ps1 -UseDhcp
-
-# Kabloyu her taktığında otomatik bağlanan izleyiciyi başlat
-.\3-Auto-Watch.bat
-```
-
-## Sorun Giderme
-
-* **VPN kullanırken bağlanmıyor:** VPN uygulamanızda **"Yerel ağ cihazlarına izin ver (Allow local network access)"** seçeneğini açın.
-* **İnternet telefonun mobil verisine geçti:** `1-Install-and-Optimize.bat` dosyasını telefon USB Tethering açıkken bir kez çalıştırın (`Metric = 9999` kalıcı kaydedilir).
-* **Çevrimdışı / `169.254` hatası:** `2-Connect-Monitor.bat` bunu otomatik onarır; ADB kapalıysa telefonda **USB İnternet Paylaşımı**nı bir kez kapatıp açın.
+Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır.
