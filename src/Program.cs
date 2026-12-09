@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,24 +18,29 @@ namespace AndroidUsbDisplay
         private static extern int SetProcessDpiAwareness(int awareness);
 
         [STAThread]
-        public static void Main()
+        public static void Main(string[] args)
         {
             // Per-Monitor DPI Awareness for razor-sharp WPF text on 125%-175% displays
             try { SetProcessDpiAwareness(2); } catch { }
+
+            bool startMinimized = args != null && args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
 
             bool createdNew;
             using (var mutex = new Mutex(true, MutexName, out createdNew))
             {
                 if (!createdNew)
                 {
-                    try
+                    if (!startMinimized)
                     {
-                        using (var ev = EventWaitHandle.OpenExisting(ShowEventName))
+                        try
                         {
-                            ev.Set();
+                            using (var ev = EventWaitHandle.OpenExisting(ShowEventName))
+                            {
+                                ev.Set();
+                            }
                         }
+                        catch { }
                     }
-                    catch { }
                     return;
                 }
 
@@ -53,7 +59,8 @@ namespace AndroidUsbDisplay
                     LogFatal(e.Exception);
                     e.Handled = true;
                 };
-                var mainWindow = new MainWindow(rootDir);
+
+                var mainWindow = new MainWindow(rootDir, startMinimized);
 
                 using (var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName))
                 using (var cts = new CancellationTokenSource())
@@ -75,7 +82,16 @@ namespace AndroidUsbDisplay
                         }
                     });
 
-                    mainWindow.Show();
+                    if (!startMinimized)
+                    {
+                        mainWindow.Show();
+                    }
+                    else
+                    {
+                        // Initialize polling & tray silently without popping window
+                        mainWindow.StartBackgroundOnly();
+                    }
+
                     app.Run();
                     cts.Cancel();
                 }

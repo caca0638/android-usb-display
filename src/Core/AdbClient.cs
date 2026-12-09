@@ -90,13 +90,13 @@ namespace AndroidUsbDisplay.Core
             }
         }
 
-        public AndroidDeviceStatus InspectDevice()
+        public AndroidDeviceStatus InspectDevice(bool allowAdb)
         {
             var st = new AndroidDeviceStatus();
             string adb = FindAdbPath();
             st.AdbPath = adb;
             st.AdbFound = !string.IsNullOrEmpty(adb);
-            if (!st.AdbFound) return st;
+            if (!allowAdb || !st.AdbFound) return st;
 
             string devs = RunAdb(adb, "devices", 8000);
             var mDev = Regex.Match(devs, @"^([^\s]+)\tdevice\b", RegexOptions.Multiline);
@@ -258,11 +258,11 @@ namespace AndroidUsbDisplay.Core
             return new ActionResult { Success = false, Message = "Telefonda USB Internet Paylasimi anahtari otomatik bulunamadi." };
         }
 
-        public ActionResult ConnectStream(string usbIp, Action<string> logCallback)
+        public ActionResult ConnectStream(string usbIp, bool skipIpEntry, Action<string> logCallback)
         {
             string adb = FindAdbPath();
             if (string.IsNullOrEmpty(adb))
-                return new ActionResult { Success = false, Message = "ADB bulunamadi. Artemis'te manuel IP ekleyin: " + usbIp };
+                return new ActionResult { Success = false, Message = "ADB bulunamadı / not found. IP: " + usbIp };
 
             // Auto-install Artemis APK if missing
             string pmPath = RunAdb(adb, "shell pm path com.limelight.noir", 4000);
@@ -272,29 +272,62 @@ namespace AndroidUsbDisplay.Core
                 string apk = Directory.Exists(dlDir) ? FindFirstFile(dlDir, "artemis-*.apk") : null;
                 if (!string.IsNullOrEmpty(apk))
                 {
-                    if (logCallback != null) logCallback("Artemis APK cihaza otomatik kuruluyor...");
+                    if (logCallback != null) logCallback("Artemis APK -> " + Path.GetFileName(apk));
                     string inst = RunAdb(adb, "install -r \"" + apk + "\"", 30000);
                     if (inst.IndexOf("Success", StringComparison.OrdinalIgnoreCase) < 0)
                     {
                         return new ActionResult
                         {
                             Success = false,
-                            Message = "Artemis otomatik kurulamadi (Xiaomi vb. USB kurulum izni kapali olabilir). APK: " + apk
+                            Message = "ADB install blocked. Manual APK: " + apk
                         };
                     }
+                    skipIpEntry = false; // Brand-new install needs IP entry
                 }
                 else
                 {
-                    return new ActionResult { Success = false, Message = "Cihazda Artemis kurulu degil. Once 'Kurulum & Onarim' calistirin." };
+                    return new ActionResult { Success = false, Message = "Artemis not installed. Run Install & Repair first." };
                 }
             }
 
-            // 1. Direct Intent to AddComputerManually (works across Android 5-17+ & any language)
-            if (logCallback != null) logCallback("Kablolu USB IP (" + usbIp + ") Artemis'e aktariliyor...");
+            // Fast path: if static IP has not changed, open PcView directly without typing IP!
+            if (skipIpEntry)
+            {
+                if (logCallback != null) logCallback("Fast Connect (" + usbIp + ")...");
+                RunAdb(adb, "shell am force-stop com.limelight.noir", 4000);
+                Thread.Sleep(350);
+                RunAdb(adb, "shell am start -n com.limelight.noir/com.limelight.PcView", 4000);
+                Thread.Sleep(1500);
+
+                var dFastPc = DumpUi(adb, "aud_fpc.xml");
+                XmlNode fastCard = dFastPc != null ? dFastPc.SelectSingleNode("//node[@resource-id='com.limelight.noir:id/grid_image']") : null;
+                if (fastCard != null)
+                {
+                    int[] fc = GetCenter(GetAttr(fastCard, "bounds"));
+                    if (fc != null)
+                    {
+                        RunAdb(adb, string.Format("shell input tap {0} {1}", fc[0], fc[1]), 3000);
+                        Thread.Sleep(1600);
+                        var dFastApp = DumpUi(adb, "aud_fapp.xml");
+                        // If PC was offline/refreshing, fall back to full IP sync below!
+                        bool isOfflineMenu = dFastApp != null && dFastApp.SelectSingleNode("//node[@resource-id='android:id/alertTitle']") != null &&
+                                             dFastApp.SelectSingleNode("//node[@resource-id='com.limelight.noir:id/grid_image']") == null;
+                        if (!isOfflineMenu && dFastApp != null)
+                        {
+                            var pinCheck = CheckPinOrLaunchCard(adb, dFastApp, usbIp, logCallback);
+                            if (pinCheck != null) return pinCheck;
+                        }
+                    }
+                }
+                if (logCallback != null) logCallback("Syncing IP (" + usbIp + ")...");
+            }
+
+            // Full IP sync path via direct AddComputerManually intent (Android 5.0-17+ & language independent)
+            if (logCallback != null) logCallback("IP -> Artemis (" + usbIp + ")...");
             RunAdb(adb, "shell am force-stop com.limelight.noir", 4000);
-            Thread.Sleep(400);
+            Thread.Sleep(350);
             RunAdb(adb, "shell am start -n com.limelight.noir/com.limelight.preferences.AddComputerManually", 4000);
-            Thread.Sleep(1000);
+            Thread.Sleep(900);
 
             var dAdd = DumpUi(adb, "aud_add.xml");
             if (dAdd != null)
@@ -320,19 +353,18 @@ namespace AndroidUsbDisplay.Core
                     if (oc != null)
                     {
                         RunAdb(adb, string.Format("shell input tap {0} {1}", oc[0], oc[1]), 3000);
-                        Thread.Sleep(2600);
+                        Thread.Sleep(2500);
                     }
                 }
             }
 
-            // 2. Select host PC card
-            if (logCallback != null) logCallback("Bilgisayar seciliyor...");
+            // Select host PC card
             var dPc = DumpUi(adb, "aud_pc.xml");
             XmlNode pcImg = dPc != null ? dPc.SelectSingleNode("//node[@resource-id='com.limelight.noir:id/grid_image']") : null;
             if (pcImg == null)
             {
                 RunAdb(adb, "shell am start -n com.limelight.noir/com.limelight.PcView", 4000);
-                Thread.Sleep(1600);
+                Thread.Sleep(1500);
                 dPc = DumpUi(adb, "aud_pc2.xml");
                 pcImg = dPc != null ? dPc.SelectSingleNode("//node[@resource-id='com.limelight.noir:id/grid_image']") : null;
             }
@@ -342,45 +374,49 @@ namespace AndroidUsbDisplay.Core
                 if (pcC != null)
                 {
                     RunAdb(adb, string.Format("shell input tap {0} {1}", pcC[0], pcC[1]), 3000);
-                    Thread.Sleep(1800);
+                    Thread.Sleep(1700);
                 }
             }
 
-            // 3. Check for new-device PIN dialog OR start Virtual Display app card
             var dApp = DumpUi(adb, "aud_app.xml");
-            if (dApp != null)
-            {
-                var msgNode = dApp.SelectSingleNode("//node[@resource-id='android:id/message']");
-                if (msgNode != null)
-                {
-                    string txt = GetAttr(msgNode, "text");
-                    var mPin = Regex.Match(txt, @"\b(\d{4})\b");
-                    if (mPin.Success)
-                    {
-                        return new ActionResult
-                        {
-                            Success = true,
-                            PairingPin = mPin.Groups[1].Value,
-                            Message = "Yeni cihaz eslestirme PIN'i: " + mPin.Groups[1].Value
-                        };
-                    }
-                }
+            var finalRes = CheckPinOrLaunchCard(adb, dApp, usbIp, logCallback);
+            if (finalRes != null) return finalRes;
 
-                var appImg = dApp.SelectSingleNode("//node[@resource-id='com.limelight.noir:id/grid_image']");
-                if (appImg != null)
+            return new ActionResult { Success = false, Message = "Artemis opened — tap your Virtual Display card to start." };
+        }
+
+        private ActionResult CheckPinOrLaunchCard(string adb, XmlDocument dApp, string usbIp, Action<string> logCallback)
+        {
+            if (dApp == null) return null;
+            var msgNode = dApp.SelectSingleNode("//node[@resource-id='android:id/message']");
+            if (msgNode != null)
+            {
+                string txt = GetAttr(msgNode, "text");
+                var mPin = Regex.Match(txt, @"\b(\d{4})\b");
+                if (mPin.Success)
                 {
-                    if (logCallback != null) logCallback("120 Hz Sanal Monitor baslatiliyor...");
-                    int[] ac = GetCenter(GetAttr(appImg, "bounds"));
-                    if (ac != null)
+                    return new ActionResult
                     {
-                        RunAdb(adb, string.Format("shell input tap {0} {1}", ac[0], ac[1]), 3000);
-                        Thread.Sleep(3500);
-                        return new ActionResult { Success = true, Message = "Baglanti kuruldu (" + usbIp + ")!" };
-                    }
+                        Success = true,
+                        PairingPin = mPin.Groups[1].Value,
+                        Message = "PIN: " + mPin.Groups[1].Value
+                    };
                 }
             }
 
-            return new ActionResult { Success = false, Message = "Artemis acildi ancak monitor karti secilemedi. Ekrandan dokunarak baslatabilirsiniz." };
+            var appImg = dApp.SelectSingleNode("//node[@resource-id='com.limelight.noir:id/grid_image']");
+            if (appImg != null)
+            {
+                if (logCallback != null) logCallback("Starting 120 Hz Virtual Display...");
+                int[] ac = GetCenter(GetAttr(appImg, "bounds"));
+                if (ac != null)
+                {
+                    RunAdb(adb, string.Format("shell input tap {0} {1}", ac[0], ac[1]), 3000);
+                    Thread.Sleep(3200);
+                    return new ActionResult { Success = true, Message = "Connected (" + usbIp + ")!" };
+                }
+            }
+            return null;
         }
 
         private XmlDocument DumpUi(string adb, string fileName)

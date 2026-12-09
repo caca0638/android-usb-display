@@ -26,7 +26,9 @@ param(
     [string]$Encoder = "auto",
     [switch]$SkipAmoledProtection,
     [switch]$RestoreTaskbar,
-    [switch]$UseDhcp
+    [switch]$UseDhcp,
+    [switch]$LegacyUnencrypted,
+    [switch]$RevertAll
 )
 
 $ErrorActionPreference = "Continue"
@@ -47,6 +49,40 @@ if ($RestoreTaskbar) {
     return
 }
 
+if ($RevertAll -and -not (Test-IsAdmin)) {
+    Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "MMTaskbarEnabled" -Type DWord -Value 1 -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "AndroidUsbDisplay" -ErrorAction SilentlyContinue
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -RevertAll"
+    return
+}
+
+if ($RevertAll) {
+    Write-Host "============================================================" -ForegroundColor Yellow
+    Write-Host "  Android USB Display - Reverting All Windows Tweaks" -ForegroundColor White
+    Write-Host "============================================================" -ForegroundColor Yellow
+    $usbSubgroup = "2a737441-1930-4402-8d77-b2bebba308a3"
+    $usbSuspend  = "48e6b7a6-50f5-4782-a5d4-53bb8f07e226"
+    powercfg /setacvalueindex SCHEME_CURRENT $usbSubgroup $usbSuspend 1 | Out-Null
+    powercfg /setdcvalueindex SCHEME_CURRENT $usbSubgroup $usbSuspend 1 | Out-Null
+    powercfg /setactive SCHEME_CURRENT | Out-Null
+    Write-Host "[OK] USB Selective Suspend restored to default (Enabled)." -ForegroundColor Green
+
+    $usbAdapters = Get-NetAdapter | Where-Object {
+        $_.InterfaceDescription -match "NDIS|NCM|RNDIS|USB.*Ethernet|Android|SAMSUNG|Xiaomi|HUAWEI|OnePlus|Google.*USB|Mobile.*Network" -and
+        $_.InterfaceDescription -notmatch "Realtek|Intel|ExpressVPN|TAP|TUN|Hyper-V|VMware|VirtualBox|Bluetooth"
+    }
+    foreach ($ad in $usbAdapters) {
+        Remove-NetIPAddress -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv4 -Confirm:$false -ErrorAction SilentlyContinue
+        Set-NetIPInterface -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv4 -Dhcp Enabled -AutomaticMetric Enabled -ErrorAction SilentlyContinue
+        Set-NetIPInterface -InterfaceIndex $ad.InterfaceIndex -AddressFamily IPv6 -AutomaticMetric Enabled -ErrorAction SilentlyContinue
+        Write-Host "[OK] $($ad.Name) reverted to DHCP + Automatic Metric." -ForegroundColor Green
+    }
+    Write-Host "[OK] Secondary taskbar restored & Windows startup entry removed." -ForegroundColor Green
+    Write-Host ""
+    Read-Host "Press Enter to close" | Out-Null
+    return
+}
+
 # Apply HKCU AMOLED protection BEFORE elevating so it targets the logged-in user's hive cleanly
 if (-not $SkipAmoledProtection -and -not (Test-IsAdmin)) {
     Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "MMTaskbarEnabled" -Type DWord -Value 0
@@ -60,6 +96,7 @@ if (-not (Test-IsAdmin)) {
     $argStr = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Encoder `"$Encoder`""
     if ($SkipAmoledProtection) { $argStr += " -SkipAmoledProtection" }
     if ($UseDhcp) { $argStr += " -UseDhcp" }
+    if ($LegacyUnencrypted) { $argStr += " -LegacyUnencrypted" }
     Start-Process powershell.exe -Verb RunAs -ArgumentList $argStr
     return
 }
@@ -175,7 +212,7 @@ if (Test-Path $configDir) {
         'fec_percentage = 20'
         'min_threads = 2'
         'ping_timeout = 2500'
-        'lan_encryption_mode = 0'
+        $(if ($LegacyUnencrypted) { 'lan_encryption_mode = 0' } else { 'lan_encryption_mode = 1' })
     )
     if ($Encoder -ne "auto") {
         $confLines += "encoder = $Encoder"

@@ -84,25 +84,45 @@ namespace AndroidUsbDisplay.Core
 
         public ActionResult LaunchInstallAndRepairElevated()
         {
+            return LaunchInstallScript("-Encoder auto");
+        }
+
+        public ActionResult LaunchRevertAllElevated()
+        {
+            // Clean HKCU settings immediately in current user context before elevated adapter revert
+            AppSettings.SetStartWithWindows(false, "");
+            try
+            {
+                using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"))
+                {
+                    if (key != null) key.SetValue("MMTaskbarEnabled", 1, RegistryValueKind.DWord);
+                }
+            }
+            catch { }
+            return LaunchInstallScript("-RevertAll");
+        }
+
+        private ActionResult LaunchInstallScript(string extraArgs)
+        {
             string scriptPath = Path.Combine(_rootDir, "scripts", "install.ps1");
             if (!File.Exists(scriptPath))
-                return new ActionResult { Success = false, Message = "Kurulum scripti bulunamadi: " + scriptPath };
+                return new ActionResult { Success = false, Message = "install.ps1 not found: " + scriptPath };
 
             try
             {
                 var psi = new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath + "\"",
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath + "\" " + extraArgs,
                     Verb = "runas",
                     UseShellExecute = true
                 };
                 Process.Start(psi);
-                return new ActionResult { Success = true, Message = "Kurulum & Stabilite Onarimi (UAC) baslatildi." };
+                return new ActionResult { Success = true, Message = "Elevated script started (" + extraArgs + ")." };
             }
             catch (Exception ex)
             {
-                return new ActionResult { Success = false, Message = "UAC onayi verilmedi veya baslatilamadi: " + ex.Message };
+                return new ActionResult { Success = false, Message = "UAC cancelled or failed: " + ex.Message };
             }
         }
 

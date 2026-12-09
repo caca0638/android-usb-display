@@ -16,6 +16,8 @@ if (-not (Test-Path $csc)) {
 $sources = @(
     (Join-Path $rootDir "src\Program.cs"),
     (Join-Path $rootDir "src\Core\Models.cs"),
+    (Join-Path $rootDir "src\Core\AppSettings.cs"),
+    (Join-Path $rootDir "src\Core\Strings.cs"),
     (Join-Path $rootDir "src\Core\DisplayMonitor.cs"),
     (Join-Path $rootDir "src\Core\NetworkManager.cs"),
     (Join-Path $rootDir "src\Core\AdbClient.cs"),
