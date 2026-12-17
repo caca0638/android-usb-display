@@ -480,18 +480,14 @@ namespace AndroidUsbDisplay.UI
             Grid.SetRow(_dpiBtn, 2); Grid.SetColumn(_dpiBtn, 0); toolsGrid.Children.Add(_dpiBtn);
 
             _repairBtn = CreateToolButton("");
-            _repairBtn.Click += (s, e) =>
-            {
-                var res = _apollo.LaunchInstallAndRepairElevated();
-                AppendLog(res.Message);
-            };
+            _repairBtn.Click += async (s, e) => await RunInstallOrRevertAsync(false);
             Grid.SetRow(_repairBtn, 2); Grid.SetColumn(_repairBtn, 2); toolsGrid.Children.Add(_repairBtn);
 
             _revertBtn = CreateToolButton("");
             _revertBtn.Height = 30;
             _revertBtn.Foreground = TextMuted;
             _revertBtn.Background = BrushOf("#131823");
-            _revertBtn.Click += (s, e) => OnRevertAllClicked();
+            _revertBtn.Click += async (s, e) => await OnRevertAllClickedAsync();
             Grid.SetRow(_revertBtn, 4); Grid.SetColumn(_revertBtn, 0); Grid.SetColumnSpan(_revertBtn, 3);
             toolsGrid.Children.Add(_revertBtn);
 
@@ -571,7 +567,51 @@ namespace AndroidUsbDisplay.UI
             }
         }
 
-        private void OnRevertAllClicked()
+        private async Task RunInstallOrRevertAsync(bool isRevert)
+        {
+            if (_isBusy) return;
+            _isBusy = true;
+            _repairBtn.IsEnabled = false;
+            _revertBtn.IsEnabled = false;
+            try
+            {
+                string adapter = (_lastSnapshot != null && _lastSnapshot.UsbNetwork != null && _lastSnapshot.UsbNetwork.Found)
+                    ? _lastSnapshot.UsbNetwork.AdapterName
+                    : "";
+
+                if (!string.IsNullOrEmpty(adapter))
+                {
+                    AppendLog((isRevert ? "Revert" : "Install/Repair") + " -> Adapter: " + adapter);
+                }
+
+                var res = await Task.Run(() => isRevert
+                    ? _apollo.RunRevertAllElevated(adapter)
+                    : _apollo.RunInstallAndRepairElevated(adapter));
+
+                AppendLog((res.Success ? "[OK] " : "[INFO/FAIL] ") + res.Message);
+
+                if (isRevert && res.Success)
+                {
+                    _settings.StartWithWindows = false;
+                    _settings.LastSyncedIp = "";
+                    _settings.Save();
+                    SyncSettingsToCheckboxes();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[ERR] " + ex.Message);
+            }
+            finally
+            {
+                _isBusy = false;
+                _repairBtn.IsEnabled = true;
+                _revertBtn.IsEnabled = true;
+            }
+            await RefreshStatusAsync();
+        }
+
+        private async Task OnRevertAllClickedAsync()
         {
             var ans = MessageBox.Show(
                 Strings.T("revert_confirm_msg"),
@@ -581,12 +621,7 @@ namespace AndroidUsbDisplay.UI
 
             if (ans == MessageBoxResult.Yes)
             {
-                _settings.StartWithWindows = false;
-                _settings.LastSyncedIp = "";
-                _settings.Save();
-                SyncSettingsToCheckboxes();
-                var res = _apollo.LaunchRevertAllElevated();
-                AppendLog(res.Message);
+                await RunInstallOrRevertAsync(true);
             }
         }
 
@@ -804,15 +839,15 @@ namespace AndroidUsbDisplay.UI
             }
             else if (!s.Apollo.Installed || !s.Apollo.Running)
             {
-                ShowAlert(Strings.T("alert_apollo_off"), Strings.T("alert_apollo_btn"), () => AppendLog(_apollo.LaunchInstallAndRepairElevated().Message));
+                ShowAlert(Strings.T("alert_apollo_off"), Strings.T("alert_apollo_btn"), async () => await RunInstallOrRevertAsync(false));
             }
             else if (!s.Apollo.InstantDisconnectConfigured)
             {
-                ShowAlert(Strings.T("alert_instant_off"), Strings.T("alert_apply_btn"), () => AppendLog(_apollo.LaunchInstallAndRepairElevated().Message));
+                ShowAlert(Strings.T("alert_instant_off"), Strings.T("alert_apply_btn"), async () => await RunInstallOrRevertAsync(false));
             }
             else if (adbOn && s.IsSubnetMismatch)
             {
-                ShowAlert(Strings.F("alert_subnet_fmt", s.Android.PhoneUsbSubnet, s.UsbNetwork.SubnetPrefix), Strings.T("alert_subnet_btn"), () => AppendLog(_apollo.LaunchInstallAndRepairElevated().Message));
+                ShowAlert(Strings.F("alert_subnet_fmt", s.Android.PhoneUsbSubnet, s.UsbNetwork.SubnetPrefix), Strings.T("alert_subnet_btn"), async () => await RunInstallOrRevertAsync(false));
             }
             else if (active && s.SecondaryDisplay.DpiPercent <= 105)
             {

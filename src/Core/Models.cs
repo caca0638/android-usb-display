@@ -73,6 +73,9 @@ namespace AndroidUsbDisplay.Core
         public bool Installed { get; set; }
         public bool Running { get; set; }
         public string ServiceState { get; set; }
+        public string HostName { get; set; }
+        public string VirtualProfileName { get; set; }
+        public bool HasActiveStreamSession { get; set; }
         public bool InstantDisconnectConfigured { get; set; }
         public bool SecondaryTaskbarHidden { get; set; }
     }
