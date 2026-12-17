@@ -16,6 +16,16 @@ namespace AndroidUsbDisplay.Core
             _rootDir = rootDir;
         }
 
+        public string GetInstallScriptPath()
+        {
+            return Path.Combine(_rootDir, "scripts", "install.ps1");
+        }
+
+        public string GetConnectScriptPath()
+        {
+            return Path.Combine(_rootDir, "scripts", "connect.ps1");
+        }
+
         public ApolloStatus Inspect()
         {
             var st = new ApolloStatus();

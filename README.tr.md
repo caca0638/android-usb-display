@@ -25,8 +25,9 @@ Görüntü motoru olarak açık kaynak **Apollo (SudoMaker Virtual Display)** + 
 
 ## Hızlı Başlangıç
 
-1. **Uygulamayı Çalıştırın:**
-   * **[GitHub Releases](../../releases)** sayfasından `AndroidUsbDisplay.exe` + `SHA256SUMS.txt` indirin **veya** repoyu klonlayıp **`Start-AndroidUsbDisplay.bat`** dosyasına çift tıklayın (Windows yerleşik `csc.exe` ile 1 saniyede derler).
+1. **Release ZIP Paketini İndirin veya Kaynaktan Derleyin:**
+   * **[GitHub Releases](../../releases)** sayfasından **`AndroidUsbDisplay-win-x64.zip`** + **`SHA256SUMS.txt`** dosyalarını indirin, ZIP'i tam olarak bir klasöre çıkarın ve **`AndroidUsbDisplay.exe`** dosyasını çalıştırın *(`scripts/` klasörü `.exe`'nin yanında kalmalıdır)*, **VEYA**
+   * Repoyu klonlayıp **`Start-AndroidUsbDisplay.bat`** dosyasına çift tıklayın (Windows yerleşik `csc.exe` ile kaynaktan derler).
 2. **Tek Seferlik Kurulum & Stabilite Onarımı:**
    * Android cihazınızı veri destekli USB kablosuyla takıp **USB İnternet Paylaşımı (USB Tethering)** açın *(Wi-Fi Hotspot gerekmez)*.
    * Uygulama içinden **"Kurulum & Stabilite Onarımı"** butonuna tıklayın *(UAC yalnızca bu adımda istenir)*.

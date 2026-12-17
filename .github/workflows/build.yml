@@ -41,32 +41,54 @@ jobs:
           }
           Write-Host "[OK] Verified 0 external network calls in src/ (100% offline runtime)"
 
-      - name: Compile AndroidUsbDisplay.exe
+      - name: Compile and package release ZIP
         shell: pwsh
         run: |
-          .\build.ps1
-          if (-not (Test-Path ".\AndroidUsbDisplay.exe")) { exit 1 }
+          .\build.ps1 -Package
+          if (-not (Test-Path ".\dist\AndroidUsbDisplay-win-x64.zip")) { exit 1 }
+          if (-not (Test-Path ".\dist\SHA256SUMS.txt")) { exit 1 }
+          Get-Content ".\dist\SHA256SUMS.txt"
 
-      - name: Generate SHA256SUMS.txt
+      - name: Verify ZIP extraction in clean directory
         shell: pwsh
         run: |
-          $hash = (Get-FileHash .\AndroidUsbDisplay.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  AndroidUsbDisplay.exe" | Set-Content -Path SHA256SUMS.txt -Encoding ASCII
-          Get-Content SHA256SUMS.txt
+          $cleanDir = Join-Path $env:RUNNER_TEMP "clean-release-verify"
+          if (Test-Path $cleanDir) { Remove-Item $cleanDir -Recurse -Force }
+          Expand-Archive -Path ".\dist\AndroidUsbDisplay-win-x64.zip" -DestinationPath $cleanDir -Force
+
+          $exePath = Join-Path $cleanDir "AndroidUsbDisplay.exe"
+          $installScript = Join-Path $cleanDir "scripts\install.ps1"
+          if (-not (Test-Path $exePath)) { throw "Missing EXE in extracted ZIP" }
+          if (-not (Test-Path $installScript)) { throw "Missing scripts\install.ps1 in extracted ZIP" }
+
+          # Launch EXE from clean directory with --verify-layout so it confirms it finds scripts/install.ps1
+          $proc = Start-Process -FilePath $exePath -ArgumentList "--verify-layout" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            throw "AndroidUsbDisplay.exe --verify-layout failed with exit code $($proc.ExitCode)"
+          }
+
+          # Verify via reflection that ApolloController resolves the exact install.ps1 inside $cleanDir
+          [System.Reflection.Assembly]::LoadFrom($exePath) | Out-Null
+          $ctrl = New-Object AndroidUsbDisplay.Core.ApolloController($cleanDir)
+          $resolved = $ctrl.GetInstallScriptPath()
+          if (-not (Test-Path $resolved)) {
+            throw "ApolloController.GetInstallScriptPath() did not resolve existing file: $resolved"
+          }
+          Write-Host "[OK] Clean ZIP extraction verified: $resolved"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AndroidUsbDisplay-Windows
+          name: AndroidUsbDisplay-win-x64
           path: |
-            AndroidUsbDisplay.exe
-            SHA256SUMS.txt
+            dist/AndroidUsbDisplay-win-x64.zip
+            dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            AndroidUsbDisplay.exe
-            SHA256SUMS.txt
+            dist/AndroidUsbDisplay-win-x64.zip
+            dist/SHA256SUMS.txt
           generate_release_notes: true

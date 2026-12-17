@@ -1,5 +1,7 @@
-# Built executable (auto-built by Start-AndroidUsbDisplay.bat / available in GitHub Releases)
+# Built executable & release staging (auto-built by build.ps1 / distributed via GitHub Releases ZIP)
 AndroidUsbDisplay.exe
+dist/
+SHA256SUMS.txt
 
 # Downloaded binaries & standalone ADB (auto-fetched by installer if missing)
 downloads/*.exe

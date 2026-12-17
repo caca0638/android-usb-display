@@ -51,9 +51,9 @@ flowchart TB
 
 ## Quick Start
 
-### 1. Run or Build from Source
-* Download `AndroidUsbDisplay.exe` + `SHA256SUMS.txt` from **[GitHub Releases](../../releases)**, **OR**
-* Clone this repo and double-click **`Start-AndroidUsbDisplay.bat`** — it compiles `AndroidUsbDisplay.exe` in ~1 second using Windows' built-in C# compiler (`csc.exe`, zero SDK required).
+### 1. Download Release ZIP or Build from Source
+* Download **`AndroidUsbDisplay-win-x64.zip`** + **`SHA256SUMS.txt`** from **[GitHub Releases](../../releases)**, extract the full folder, and run **`AndroidUsbDisplay.exe`** *(keep `scripts/` next to the `.exe`)*, **OR**
+* Clone this repo and double-click **`Start-AndroidUsbDisplay.bat`** — it compiles `AndroidUsbDisplay.exe` locally using Windows' built-in C# compiler (`csc.exe`, zero SDK required).
 
 ### 2. One-Time Setup & Optimization
 1. Connect your Android device with a data-capable USB cable and enable **USB Tethering** *(no Wi-Fi Hotspot needed; works with mobile data off)*.
