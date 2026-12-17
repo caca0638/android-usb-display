@@ -654,7 +654,7 @@ namespace AndroidUsbDisplay.UI
                     string curIp = (snap.UsbNetwork != null && snap.UsbNetwork.Found && !snap.UsbNetwork.IsApipa)
                         ? snap.UsbNetwork.IpAddress : null;
 
-                    if (!string.IsNullOrEmpty(curIp) && curIp != _lastWatchdogUsbIp && !snap.IsMonitorActive && !snap.IsSubnetMismatch && snap.Apollo.Running)
+                    if (!string.IsNullOrEmpty(curIp) && curIp != _lastWatchdogUsbIp && !snap.IsAndroidSessionActive && !snap.IsStaleVirtualDisplay && !snap.IsSubnetMismatch && snap.Apollo.Running)
                     {
                         _lastWatchdogUsbIp = curIp;
                         AppendLog("[Watchdog] USB -> " + curIp);
@@ -680,13 +680,15 @@ namespace AndroidUsbDisplay.UI
         private SystemSnapshot CaptureSnapshot(bool allowAdb)
         {
             var displays = DisplayMonitor.GetActiveDisplays();
-            var primary = displays.FirstOrDefault(d => d.IsPrimary) ?? displays.FirstOrDefault();
-            var secondary = displays.FirstOrDefault(d => d.IsVirtual) ?? displays.FirstOrDefault(d => d != primary);
+            DisplayInfo primary, apolloVirtual;
+            System.Collections.Generic.List<DisplayInfo> otherPhysical;
+            DisplayMonitor.ClassifyDisplays(displays, out primary, out apolloVirtual, out otherPhysical);
 
             return new SystemSnapshot
             {
                 PrimaryDisplay = primary,
-                SecondaryDisplay = secondary,
+                ApolloVirtualDisplay = apolloVirtual,
+                OtherPhysicalDisplays = otherPhysical,
                 UsbNetwork = NetworkManager.Inspect(),
                 Android = _adb.InspectDevice(allowAdb),
                 Apollo = _apollo.Inspect()
@@ -697,16 +699,24 @@ namespace AndroidUsbDisplay.UI
         {
             if (s == null) return;
 
-            bool active = s.IsMonitorActive;
+            bool active = s.IsAndroidSessionActive;
+            bool staleVda = s.IsStaleVirtualDisplay;
+            bool canStop = active || staleVda;
             bool adbOn = _settings.AutoAdbEnabled;
-            bool hasWarning = s.IsSubnetMismatch || (s.UsbNetwork.Found && s.UsbNetwork.IsApipa) || !s.Apollo.Running || !s.Apollo.InstantDisconnectConfigured;
+            bool hasWarning = staleVda || s.IsSubnetMismatch || (s.UsbNetwork.Found && s.UsbNetwork.IsApipa) || !s.Apollo.Running || !s.Apollo.InstantDisconnectConfigured;
 
             // Header pill
             if (active)
             {
                 _statusDot.Fill = AccentGreen;
-                _statusPillText.Text = Strings.F("status_connected_fmt", s.SecondaryDisplay.RefreshRateHz);
+                _statusPillText.Text = Strings.F("status_connected_fmt", s.ApolloVirtualDisplay.RefreshRateHz);
                 _statusPill.Background = BrushOf("#064E3B");
+            }
+            else if (staleVda)
+            {
+                _statusDot.Fill = AccentAmber;
+                _statusPillText.Text = Strings.T("val_stale_vda");
+                _statusPill.Background = AccentAmberBg;
             }
             else if (!s.Apollo.Running)
             {
@@ -727,11 +737,11 @@ namespace AndroidUsbDisplay.UI
                 _statusPill.Background = AccentAmberBg;
             }
 
-            // Hero button
+            // Hero button (decided strictly by Apollo virtual display + verified session, NEVER physical monitors!)
             if (!_isBusy)
             {
                 _heroBtn.IsEnabled = true;
-                if (active)
+                if (canStop)
                 {
                     _heroBtn.Background = AccentRed;
                     _heroBtnTitle.Text = Strings.T("hero_stop");
@@ -756,20 +766,30 @@ namespace AndroidUsbDisplay.UI
                 }
             }
 
-            // Card 1: Secondary Display
-            if (active)
+            // Card 1: Android Virtual Display (plus informational indicator for any physical external monitors!)
+            bool hasPhysExt = s.OtherPhysicalDisplays != null && s.OtherPhysicalDisplays.Count > 0;
+            if (active || staleVda)
             {
-                _cardDisplayMain.Text = string.Format("{0}×{1} · {2} Hz", s.SecondaryDisplay.Width, s.SecondaryDisplay.Height, s.SecondaryDisplay.RefreshRateHz);
-                _cardDisplayMain.Foreground = AccentGreen;
-                _cardDisplaySub.Text = Strings.F("val_dpi_fmt", s.SecondaryDisplay.DpiPercent, s.SecondaryDisplay.IsVirtual ? Strings.T("val_virtual") : Strings.T("val_external"));
+                _cardDisplayMain.Text = string.Format("{0}×{1} · {2} Hz", s.ApolloVirtualDisplay.Width, s.ApolloVirtualDisplay.Height, s.ApolloVirtualDisplay.RefreshRateHz);
+                _cardDisplayMain.Foreground = active ? AccentGreen : AccentAmber;
+                string extraPhys = hasPhysExt ? string.Format(" · +{0} HDMI", s.OtherPhysicalDisplays.Count) : "";
+                _cardDisplaySub.Text = Strings.F("val_dpi_fmt", s.ApolloVirtualDisplay.DpiPercent, Strings.T("val_virtual")) + extraPhys;
             }
             else
             {
                 _cardDisplayMain.Text = Strings.T("val_off");
                 _cardDisplayMain.Foreground = TextMuted;
-                _cardDisplaySub.Text = s.PrimaryDisplay != null
-                    ? Strings.F("val_primary_fmt", s.PrimaryDisplay.Width, s.PrimaryDisplay.Height, s.PrimaryDisplay.RefreshRateHz)
-                    : Strings.T("val_single");
+                if (hasPhysExt)
+                {
+                    var ext = s.OtherPhysicalDisplays[0];
+                    _cardDisplaySub.Text = Strings.F("val_phys_ext_fmt", s.OtherPhysicalDisplays.Count, ext.Width, ext.Height);
+                }
+                else
+                {
+                    _cardDisplaySub.Text = s.PrimaryDisplay != null
+                        ? Strings.F("val_primary_fmt", s.PrimaryDisplay.Width, s.PrimaryDisplay.Height, s.PrimaryDisplay.RefreshRateHz)
+                        : Strings.T("val_single");
+                }
             }
 
             // Card 2: USB Network
@@ -849,7 +869,11 @@ namespace AndroidUsbDisplay.UI
             {
                 ShowAlert(Strings.F("alert_subnet_fmt", s.Android.PhoneUsbSubnet, s.UsbNetwork.SubnetPrefix), Strings.T("alert_subnet_btn"), async () => await RunInstallOrRevertAsync(false));
             }
-            else if (active && s.SecondaryDisplay.DpiPercent <= 105)
+            else if (staleVda)
+            {
+                ShowAlert(Strings.T("alert_stale_vda"), Strings.T("alert_hide_btn"), HideAlert);
+            }
+            else if (active && s.ApolloVirtualDisplay.DpiPercent <= 105)
             {
                 ShowAlert(Strings.T("alert_dpi"), Strings.T("alert_dpi_btn"), () => ApolloController.OpenWindowsDisplaySettings());
             }
@@ -863,9 +887,9 @@ namespace AndroidUsbDisplay.UI
             }
 
             string tip = active
-                ? string.Format("Android USB Display - {0}x{1} {2}Hz", s.SecondaryDisplay.Width, s.SecondaryDisplay.Height, s.SecondaryDisplay.RefreshRateHz)
+                ? string.Format("Android USB Display - {0}x{1} {2}Hz", s.ApolloVirtualDisplay.Width, s.ApolloVirtualDisplay.Height, s.ApolloVirtualDisplay.RefreshRateHz)
                 : (s.UsbNetwork.Found ? "Android USB Display - " + s.UsbNetwork.IpAddress : "Android USB Display");
-            _tray.UpdateState(active, hasWarning, tip, _settings.WatchdogEnabled, adbOn);
+            _tray.UpdateState(canStop, hasWarning, tip, _settings.WatchdogEnabled, adbOn);
         }
 
         private async Task OnHeroToggleClickedAsync()
@@ -878,7 +902,7 @@ namespace AndroidUsbDisplay.UI
             {
                 var snap = _lastSnapshot ?? await Task.Run(() => CaptureSnapshot(_settings.AutoAdbEnabled));
 
-                if (snap.IsMonitorActive)
+                if (snap.IsAndroidSessionActive || snap.IsStaleVirtualDisplay)
                 {
                     if (!_settings.AutoAdbEnabled)
                     {
@@ -892,11 +916,11 @@ namespace AndroidUsbDisplay.UI
                     AppendLog(res.Message);
 
                     bool cleared = false;
-                    for (int i = 0; i < 8; i++)
+                    for (int i = 0; i < 10; i++)
                     {
                         await Task.Delay(500);
                         var check = await Task.Run(() => CaptureSnapshot(false));
-                        if (!check.IsMonitorActive)
+                        if (check.ApolloVirtualDisplay == null && !check.IsSessionVerified)
                         {
                             cleared = true;
                             break;

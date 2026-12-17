@@ -6,6 +6,7 @@ namespace AndroidUsbDisplay.Core
     {
         public string DeviceName { get; set; }
         public string AdapterName { get; set; }
+        public string DeviceId { get; set; }
         public int Width { get; set; }
         public int Height { get; set; }
         public int RefreshRateHz { get; set; }
@@ -13,7 +14,8 @@ namespace AndroidUsbDisplay.Core
         public int PosY { get; set; }
         public int DpiPercent { get; set; }
         public bool IsPrimary { get; set; }
-        public bool IsVirtual { get; set; }
+        public bool IsApolloVirtual { get; set; }
+        public bool IsPhysicalExternal { get; set; }
     }
 
     public sealed class UsbNetworkStatus
@@ -83,14 +85,38 @@ namespace AndroidUsbDisplay.Core
     public sealed class SystemSnapshot
     {
         public DisplayInfo PrimaryDisplay { get; set; }
-        public DisplayInfo SecondaryDisplay { get; set; }
+        public DisplayInfo ApolloVirtualDisplay { get; set; }
+        public System.Collections.Generic.List<DisplayInfo> OtherPhysicalDisplays { get; set; }
         public UsbNetworkStatus UsbNetwork { get; set; }
         public AndroidDeviceStatus Android { get; set; }
         public ApolloStatus Apollo { get; set; }
 
-        public bool IsMonitorActive
+        public SystemSnapshot()
         {
-            get { return SecondaryDisplay != null; }
+            OtherPhysicalDisplays = new System.Collections.Generic.List<DisplayInfo>();
+        }
+
+        public bool IsSessionVerified
+        {
+            get
+            {
+                bool apolloActive = Apollo != null && Apollo.HasActiveStreamSession;
+                bool artemisActive = Android != null && Android.IsArtemisStreaming;
+                return apolloActive || artemisActive;
+            }
+        }
+
+        // Strict session check: requires BOTH our Apollo virtual display AND a verified active stream session.
+        // Physical second monitors (HDMI/DP) NEVER trigger this!
+        public bool IsAndroidSessionActive
+        {
+            get { return ApolloVirtualDisplay != null && IsSessionVerified; }
+        }
+
+        // True if a leftover SudoMaker virtual display exists without an active stream session.
+        public bool IsStaleVirtualDisplay
+        {
+            get { return ApolloVirtualDisplay != null && !IsSessionVerified; }
         }
 
         public bool IsSubnetMismatch

@@ -112,16 +112,16 @@ namespace AndroidUsbDisplay.Core
                             dpiPct = 100;
                         }
 
-                        bool isPrimary = (dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) != 0 || (dm.dmPositionX == 0 && dm.dmPositionY == 0);
-                        bool isVirtual = !string.IsNullOrEmpty(dd.DeviceString) &&
-                                         (dd.DeviceString.IndexOf("SudoMaker", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                          dd.DeviceString.IndexOf("Virtual", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                          dd.DeviceString.IndexOf("Idd", StringComparison.OrdinalIgnoreCase) >= 0);
+                        bool isPrimary = (dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) != 0;
+                        bool isApolloVirtual =
+                            (!string.IsNullOrEmpty(dd.DeviceString) && dd.DeviceString.IndexOf("SudoMaker", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                            (!string.IsNullOrEmpty(dd.DeviceID) && dd.DeviceID.IndexOf("sudovda", StringComparison.OrdinalIgnoreCase) >= 0);
 
                         list.Add(new DisplayInfo
                         {
                             DeviceName = dd.DeviceName,
                             AdapterName = dd.DeviceString,
+                            DeviceId = dd.DeviceID,
                             Width = dm.dmPelsWidth,
                             Height = dm.dmPelsHeight,
                             RefreshRateHz = dm.dmDisplayFrequency,
@@ -129,13 +129,48 @@ namespace AndroidUsbDisplay.Core
                             PosY = dm.dmPositionY,
                             DpiPercent = dpiPct,
                             IsPrimary = isPrimary,
-                            IsVirtual = isVirtual
+                            IsApolloVirtual = isApolloVirtual,
+                            IsPhysicalExternal = !isPrimary && !isApolloVirtual
                         });
                     }
                 }
                 dd.cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE));
             }
             return list;
+        }
+
+        public static void ClassifyDisplays(
+            List<DisplayInfo> allDisplays,
+            out DisplayInfo primary,
+            out DisplayInfo apolloVirtual,
+            out List<DisplayInfo> otherPhysical)
+        {
+            primary = null;
+            apolloVirtual = null;
+            otherPhysical = new List<DisplayInfo>();
+            if (allDisplays == null) return;
+
+            foreach (var d in allDisplays)
+            {
+                if (d.IsApolloVirtual && apolloVirtual == null)
+                {
+                    apolloVirtual = d;
+                }
+                else if (d.IsPrimary && primary == null)
+                {
+                    primary = d;
+                }
+                else if (!d.IsApolloVirtual)
+                {
+                    otherPhysical.Add(d);
+                }
+            }
+
+            if (primary == null && otherPhysical.Count > 0)
+            {
+                primary = otherPhysical[0];
+                otherPhysical.RemoveAt(0);
+            }
         }
     }
 }
