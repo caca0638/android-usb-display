@@ -41,10 +41,53 @@ namespace AndroidUsbDisplay.Core
         }
     }
 
+    public sealed class AdbDeviceEntry
+    {
+        public string Serial { get; set; }
+        public string State { get; set; }
+        public string Model { get; set; }
+        public bool IsEmulator
+        {
+            get { return !string.IsNullOrEmpty(Serial) && Serial.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase); }
+        }
+
+        public string DisplayLabel
+        {
+            get
+            {
+                string m = string.IsNullOrWhiteSpace(Model) ? (IsEmulator ? "Emulator" : "Android") : Model;
+                return string.Format("{0} ({1}) [{2}]", m, Serial, State);
+            }
+        }
+    }
+
+    public sealed class AdbExecResult
+    {
+        public int ExitCode { get; set; }
+        public string StdOut { get; set; }
+        public string StdErr { get; set; }
+        public bool TimedOut { get; set; }
+        public bool Success { get { return !TimedOut && ExitCode == 0; } }
+
+        public string ErrorSummary
+        {
+            get
+            {
+                if (TimedOut) return "ADB zaman aşımı / timed out";
+                string err = (StdErr ?? "").Trim();
+                if (!string.IsNullOrEmpty(err)) return string.Format("ADB exit {0}: {1}", ExitCode, err);
+                return "ADB exit code " + ExitCode;
+            }
+        }
+    }
+
     public sealed class AndroidDeviceStatus
     {
         public bool AdbFound { get; set; }
         public string AdbPath { get; set; }
+        public System.Collections.Generic.List<AdbDeviceEntry> AvailableDevices { get; set; }
+        public bool SelectionRequired { get; set; }
+        public string LastAdbError { get; set; }
         public bool Connected { get; set; }
         public string Serial { get; set; }
         public string Manufacturer { get; set; }
@@ -58,6 +101,11 @@ namespace AndroidUsbDisplay.Core
         public string PhoneUsbIp { get; set; }
         public bool IsArtemisStreaming { get; set; }
         public bool IsArtemisInstalled { get; set; }
+
+        public AndroidDeviceStatus()
+        {
+            AvailableDevices = new System.Collections.Generic.List<AdbDeviceEntry>();
+        }
 
         public string PhoneUsbSubnet
         {
@@ -134,6 +182,7 @@ namespace AndroidUsbDisplay.Core
     public sealed class ActionResult
     {
         public bool Success { get; set; }
+        public bool NeedsManualSelection { get; set; }
         public string Message { get; set; }
         public string PairingPin { get; set; }
     }

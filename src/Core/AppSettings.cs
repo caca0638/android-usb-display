@@ -15,6 +15,7 @@ namespace AndroidUsbDisplay.Core
         public bool StartWithWindows { get; set; }
         public string Language { get; set; }
         public string LastSyncedIp { get; set; }
+        public string SelectedDeviceSerial { get; set; }
 
         public AppSettings()
         {
@@ -23,6 +24,7 @@ namespace AndroidUsbDisplay.Core
             StartWithWindows = false;
             Language = "";              // Auto-detect OS language
             LastSyncedIp = "";
+            SelectedDeviceSerial = "";
         }
 
         public static string GetSettingsFilePath()
@@ -67,6 +69,9 @@ namespace AndroidUsbDisplay.Core
                             case "LastSyncedIp":
                                 cfg.LastSyncedIp = val;
                                 break;
+                            case "SelectedDeviceSerial":
+                                cfg.SelectedDeviceSerial = val;
+                                break;
                         }
                     }
                 }
@@ -95,6 +100,7 @@ namespace AndroidUsbDisplay.Core
                 sb.AppendLine("StartWithWindows=" + (StartWithWindows ? "true" : "false"));
                 sb.AppendLine("Language=" + (Language ?? ""));
                 sb.AppendLine("LastSyncedIp=" + (LastSyncedIp ?? ""));
+                sb.AppendLine("SelectedDeviceSerial=" + (SelectedDeviceSerial ?? ""));
 
                 File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
             }
