@@ -1,53 +1,50 @@
 # Security & Privacy Policy / Güvenlik ve Gizlilik
 
-> **TL;DR:** `AndroidUsbDisplay.exe` is **100% open-source, 100% offline at runtime, collects zero telemetry, and does not touch your phone unless you explicitly enable opt-in ADB mode.**
+> **TL;DR:** `AndroidUsbDisplay.exe` is open-source, runs **100% offline at runtime**, collects zero telemetry, and does not invoke `adb.exe` unless you explicitly opt in.
 
 ---
 
-## 1. Zero Runtime Network / Internet Calls
-* `AndroidUsbDisplay.exe` contains **zero** `HttpClient`, `WebClient`, `WebRequest`, analytics, telemetry, or external URL calls.
-* The only URL referenced in `src/` is your own local Apollo web panel (`https://localhost:47990`).
-* Everything works **100% offline** over the physical USB cable — even with Windows Airplane Mode + Android Airplane Mode enabled.
+## 1. Offline Runtime & Zero Telemetry
+* `AndroidUsbDisplay.exe` contains no `HttpClient`, `WebClient`, `WebRequest`, analytics, telemetry, or external URL calls.
+* The only URL referenced in `src/` is your own local Apollo web interface (`https://localhost:47990`).
+* External downloads (Apollo installer, Artemis APK, Google ADB Platform-Tools) happen **only** during one-time setup inside [scripts/install.ps1](scripts/install.ps1) if those components are missing.
 
-## 2. Two Clear Operating Modes (Safe Mode by Default)
+## 2. Operating Modes (Safe Mode by Default)
 
 ### Safe Mode *(Default — Zero ADB)*
-* When you first open `AndroidUsbDisplay.exe`, **Full Auto (ADB) is OFF by default**.
-* In Safe Mode, **zero `adb.exe` processes are ever launched**.
-* The app only manages PC-side status, Static USB IP (`<subnet>.200/24` with no gateway), Apollo Instant Disconnect (`terminate-on-pause = true`), and Windows AMOLED taskbar protection. You simply tap Artemis on your Android device yourself.
+* `AutoAdbEnabled` is `false` by default.
+* No `adb.exe` process is launched and your phone UI is never touched.
+* The app only inspects PC-side USB adapter status, Apollo service/virtual display state, and Windows AMOLED settings.
 
 ### Full Auto Mode *(Opt-In ADB)*
-Only when you explicitly toggle **"Full Auto (ADB)"** ON does the app invoke local `adb.exe` over USB for convenience. Every command it uses is completely transparent in [src/Core/AdbClient.cs](src/Core/AdbClient.cs):
-* **Read-only telemetry:** `getprop` (model/Android version), `wm size`, `dumpsys battery` (level & °C temperature for 40 °C thermal alert), `settings get system screen_brightness`, `ip -4 addr show usb0/rndis0/ncm0` (for subnet mismatch check).
-* **Connect / Disconnect:** `am start` (`PcView` or `AddComputerManually`), `am force-stop com.limelight.noir` (instant disconnect), `uiautomator dump` + `input tap` (to launch your Virtual Display card without touching your phone).
-* **AMOLED Safe Brightness (manual button):** `settings put system screen_brightness_mode 0` + `settings put system screen_brightness 97` (~38%).
-* **Auto-Install Artemis (only if missing):** `adb install -r downloads\artemis-*.apk` from the official `ClassicOldSong/moonlight-android` release.
+Only when you explicitly enable **"Full Auto (ADB)"** does the app run local `adb.exe` commands pinned to your selected device serial (`-s <serial>`). If multiple ADB devices (e.g., phone + emulator) are connected, the app requires explicit device selection. Every command is visible in [src/Core/AdbClient.cs](src/Core/AdbClient.cs) and [scripts/connect.ps1](scripts/connect.ps1):
+* **Read-only telemetry:** `getprop`, `wm size`, `dumpsys battery` (for 40 °C thermal alert), `settings get system screen_brightness`, `ip -4 addr show usb0/rndis0/ncm0`.
+* **Connect / Disconnect:** `am start` (`PcView` / `AddComputerManually`), `am force-stop com.limelight.noir`, `uiautomator dump` + `input tap` (matched against your configured Apollo host and virtual display profile; pauses for manual tap if ambiguous).
+* **AMOLED Safe Brightness (manual button):** `settings put system screen_brightness_mode 0` and `settings put system screen_brightness 97` (~38%).
+* **Artemis APK install (only if missing):** `adb -s <serial> install -r downloads\artemis-*.apk`.
 
-## 3. Why UAC (Administrator) Is Only Requested During Setup / Revert
-* **Daily usage requires ZERO UAC / Administrator privileges.**
-* UAC is requested **only** when you explicitly click **"Install & Stability Repair"** or **"Revert / Reset All Settings"**, because Windows requires Administrator permission to:
-  1. Install Apollo's `SudoMaker Virtual Display Driver` and configure `ApolloService` auto-recovery,
-  2. Set the USB RNDIS/NCM adapter to a permanent Static IP (`No Gateway`, `Metric = 9999`, `Private`) so Windows never routes internet through your phone,
-  3. Disable Windows USB Selective Suspend to prevent `0 bps` disconnects.
-* The entire elevated script is plain, auditable PowerShell in [scripts/install.ps1](scripts/install.ps1).
-* Stream encryption defaults to **enabled (`lan_encryption_mode = 1`)**.
+## 3. UAC Scope & LAN Stream Encryption
+* **Daily usage requires zero Administrator privileges.**
+* UAC is requested **only** when running **"Install & Stability Repair"** or **"Revert / Reset All Settings"** ([scripts/install.ps1](scripts/install.ps1)), to configure Apollo, target the selected USB tethering adapter, adjust USB Selective Suspend, or restore saved backups. Cancelling UAC leaves both machine and user (`HKCU`) settings untouched.
+* **LAN Encryption (`lan_encryption_mode = 1`):** Apollo's `lan_encryption_mode = 1` enables LAN stream encryption **depending on client support** (encrypted when supported by the client such as modern Artemis/Moonlight; falls back if unsupported). Pass `-LegacyUnencrypted` to `install.ps1` (`lan_encryption_mode = 0`) only if an older Android client fails to connect.
 
-## 4. Reproducible Builds & SHA-256 Verification
-Because unsigned open-source `.exe` files can trigger Windows SmartScreen warnings, you have two ways to verify every binary:
-1. **Verify via GitHub Actions:** Every release `.exe` is compiled cleanly on Microsoft's `windows-latest` GitHub Actions runner ([.github/workflows/build.yml](.github/workflows/build.yml)) and published alongside `SHA256SUMS.txt`. Check locally with:
+## 4. CI Build Integrity & SHA-256 Verification
+Unsigned open-source binaries can trigger Windows SmartScreen warnings. You have two ways to establish trust:
+1. **Verify the official CI Release package:** Every release ZIP (`AndroidUsbDisplay-win-x64.zip`) and `AndroidUsbDisplay.exe` is built cleanly on Microsoft's `windows-latest` GitHub Actions runner ([.github/workflows/build.yml](.github/workflows/build.yml)), tested by extracting into a clean directory, and published alongside `SHA256SUMS.txt`. Verify your downloaded files match the published release hashes:
    ```powershell
-   Get-FileHash .\AndroidUsbDisplay.exe -Algorithm SHA256
+   Get-FileHash .\AndroidUsbDisplay-win-x64.zip, .\AndroidUsbDisplay.exe -Algorithm SHA256
    ```
-2. **Build Yourself in 1 Second:** Inspect `src/` and run `.\build.ps1` (or `Start-AndroidUsbDisplay.bat`) — it compiles using Windows' built-in C# compiler (`csc.exe`) with zero external dependencies.
+   > **Note on local builds:** Two separate compilations with .NET Framework `csc.exe` embed build timestamps and module version IDs (MVID), so a locally compiled `.exe` will **not** produce the exact same SHA-256 hash as the GitHub Actions artifact. `SHA256SUMS.txt` verifies download integrity against the official CI release.
+2. **Build locally from source:** Inspect `src/` and run `.\build.ps1` (or `Start-AndroidUsbDisplay.bat`) to compile directly on your own machine using Windows' built-in `csc.exe`.
 
-## 5. One-Click Complete Reversal
-Click **"Revert / Reset All Settings"** inside the app (or run `.\scripts\install.ps1 -RevertAll`) at any time to restore:
-* USB adapter back to DHCP + Automatic Metric
-* Windows USB Selective Suspend back to Enabled
-* Secondary display taskbar back to Visible
-* Windows Startup (`HKCU\...\Run\AndroidUsbDisplay`) removed
+## 5. Stateful Revert
+Click **"Revert / Reset All Settings"** in the app (or run `.\scripts\install.ps1 -RevertAll`) to restore saved pre-install settings from `%ProgramData%\AndroidUsbDisplay\install-backup.json` and `%LOCALAPPDATA%\AndroidUsbDisplay\user-backup.json`:
+* Selected USB adapter IP/DHCP, default gateway, DNS, interface metrics, and network category
+* Windows USB Selective Suspend and USB hub power-management flags
+* Apollo `sunshine.conf` and `apps.json` originals
+* Secondary display taskbar, screensaver, and `HKCU\...\Run\AndroidUsbDisplay` startup entry
 
 ---
 
 ## Reporting a Vulnerability
-If you discover a security concern, please open a private security advisory or GitHub issue on this repository.
+If you find a security issue, please open a private security advisory or GitHub issue on this repository.
